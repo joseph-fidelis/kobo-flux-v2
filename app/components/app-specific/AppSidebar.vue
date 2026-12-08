@@ -13,11 +13,13 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 import NavUser from '@/components/app-specific/NavUser.vue'
-import { FileText, LayoutDashboard, Settings } from 'lucide-vue-next'
+import { FileText, Github, LayoutDashboard, Settings, Star } from 'lucide-vue-next'
+import { SUPPORT_LINKS } from '~/lib/supportLinks'
 
 const route = useRoute()
 const props = defineProps<SidebarProps>()
 const { public: { appName, appVersion } } = useRuntimeConfig()
+const { track } = useAnalytics()
 
 const navGroups = [
   {
@@ -56,6 +58,26 @@ function isNavActive(url: string) {
                 <span class="truncate text-xs text-muted-foreground">v{{ appVersion }}</span>
               </div>
             </NuxtLink>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+        <SidebarMenuItem class="mt-1">
+          <SidebarMenuButton
+            as-child
+            tooltip="Star on GitHub"
+            class="group/star border border-sidebar-border text-muted-foreground hover:text-foreground"
+          >
+            <a
+              :href="SUPPORT_LINKS.githubRepo"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="track('support_link_clicked', { target: 'github_star', source: 'sidebar' })"
+            >
+              <Github />
+              <span>Star on GitHub</span>
+              <Star
+                class="ml-auto size-3.5 transition-colors duration-150 group-hover/star:fill-[#E3B341] group-hover/star:text-[#E3B341] group-data-[collapsible=icon]:hidden"
+              />
+            </a>
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
