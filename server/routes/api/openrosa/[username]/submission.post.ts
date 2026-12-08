@@ -1,6 +1,5 @@
 import { createError, getRouterParam, readBody, setResponseStatus } from "h3"
-import { requireKoboCredentials } from "../../../../utils/kobo-credentials"
-import { openRosaBaseUrls } from "../../../../utils/kobo-openrosa"
+import { requireKoboCredentials, resolveOpenRosaUrls } from "../../../../utils/kobo-credentials"
 
 interface KoboSubmissionPayload {
   id: string
@@ -15,7 +14,8 @@ interface KoboSubmissionPayload {
  * Always responds with HTTP 200 and { status, data } so batch uploads can handle per-row failures.
  */
 export default defineEventHandler(async (event) => {
-  const { token, baseUrl } = requireKoboCredentials(event)
+  const credentials = requireKoboCredentials(event)
+  const { token } = credentials
 
   const username = getRouterParam(event, "username")
   if (!username?.trim()) {
@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
   }
 
   setResponseStatus(event, 200)
-  const candidates = openRosaBaseUrls(baseUrl)
+  const candidates = await resolveOpenRosaUrls(credentials)
   let lastFailure: { status: number, data: unknown } | null = null
 
   for (const openRosaBase of candidates) {

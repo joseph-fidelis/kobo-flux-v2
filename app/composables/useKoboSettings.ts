@@ -4,6 +4,10 @@ export interface KoboSettingsStatus {
   source: 'cookie' | 'env' | null
   tokenMasked: string | null
   hasCookieCredentials: boolean
+  /** Server that receives uploaded submissions; null when it couldn't be detected. */
+  openRosaUrl: string | null
+  /** Best guess to prefill the manual submission-server field. */
+  openRosaSuggestion: string | null
 }
 
 export function useKoboSettings() {
@@ -27,19 +31,21 @@ export function useKoboSettings() {
     }
   }
 
-  async function saveSettings(token: string, baseUrl: string) {
+  async function saveSettings(token: string, baseUrl: string, openRosaUrl = '') {
     saving.value = true
     error.value = null
     const sourceBefore = status.value?.source ?? null
     try {
       status.value = await $fetch<KoboSettingsStatus>('/api/kobo/settings', {
         method: 'POST',
-        body: { token, baseUrl },
+        body: { token, baseUrl, openRosaUrl },
       })
       track('credentials_saved', {
-        base_url: baseUrl,
+        base_url: status.value?.baseUrl ?? baseUrl,
         source_before: sourceBefore,
         success: true,
+        openrosa_found: Boolean(status.value?.openRosaUrl),
+        openrosa_manual: Boolean(openRosaUrl),
       })
       return true
     } catch (err: unknown) {

@@ -1,12 +1,22 @@
 import type { H3Event } from "h3"
 import { createError, getCookie } from "h3"
+import {
+  cachedOpenRosaUrl,
+  envOpenRosaUrl,
+  normalizeKoboApiUrl,
+  normalizeOpenRosaUrl,
+  openRosaCandidates,
+} from "./kobo-openrosa"
 
 export const KOBO_COOKIE_TOKEN = "koboflux_kobo_token"
 export const KOBO_COOKIE_BASE_URL = "koboflux_kobo_base_url"
+export const KOBO_COOKIE_OPENROSA_URL = "koboflux_kobo_openrosa_url"
 
 export interface KoboCredentials {
   token: string
   baseUrl: string
+  /** OpenRosa (submission) server saved with cookie credentials, if known. */
+  openRosaUrl: string | null
   source: "cookie" | "env"
 }
 
@@ -16,19 +26,13 @@ export interface KoboSettingsStatus {
   source: "cookie" | "env" | null
   tokenMasked: string | null
   hasCookieCredentials: boolean
+  /** Server that receives uploaded submissions; null when it couldn't be found. */
+  openRosaUrl: string | null
+  /** Best guess to prefill the manual field when detection failed. */
+  openRosaSuggestion: string | null
 }
 
-function normalizeBaseUrl(raw: string): string | null {
-  const trimmed = raw.trim()
-  if (!trimmed) return null
-  try {
-    const url = new URL(trimmed)
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null
-    return trimmed.replace(/\/$/, "")
-  } catch {
-    return null
-  }
-}
+const normalizeBaseUrl = normalizeKoboApiUrl
 
 function maskToken(token: string): string {
   if (token.length <= 8) return "••••••••"
@@ -40,14 +44,15 @@ function credentialsFromEnv(): KoboCredentials | null {
   const token = config.koboApiToken?.trim()
   const baseUrl = normalizeBaseUrl(config.koboBaseUrl ?? "")
   if (!token || !baseUrl) return null
-  return { token, baseUrl, source: "env" }
+  return { token, baseUrl, openRosaUrl: null, source: "env" }
 }
 
 function credentialsFromCookies(event: H3Event): KoboCredentials | null {
   const token = getCookie(event, KOBO_COOKIE_TOKEN)?.trim()
   const baseUrl = normalizeBaseUrl(getCookie(event, KOBO_COOKIE_BASE_URL) ?? "")
   if (!token || !baseUrl) return null
-  return { token, baseUrl, source: "cookie" }
+  const openRosaUrl = normalizeOpenRosaUrl(getCookie(event, KOBO_COOKIE_OPENROSA_URL) ?? "")
+  return { token, baseUrl, openRosaUrl, source: "cookie" }
 }
 
 export function resolveKoboCredentials(event: H3Event): KoboCredentials | null {
@@ -65,10 +70,38 @@ export function requireKoboCredentials(event: H3Event): KoboCredentials {
   return credentials
 }
 
-export function getKoboSettingsStatus(event: H3Event): KoboSettingsStatus {
-  const fromCookie = credentialsFromCookies(event)
+/**
+ * OpenRosa base URLs to submit to, best first. A known URL (saved with cookie
+ * credentials, or the env override / detection) is used alone; otherwise the
+ * likely candidates, which callers try in turn while they answer 404.
+ */
+export async function resolveOpenRosaUrls(credentials: KoboCredentials): Promise<string[]> {
+  const known = await knownOpenRosaUrl(credentials)
+  return known ? [known] : openRosaCandidates(credentials.baseUrl)
+}
+
+/**
+ * Saved (cookie) or configured (env) submission server; otherwise detected.
+ * Detection also covers sessions saved before the server was stored in a cookie.
+ */
+async function knownOpenRosaUrl(credentials: KoboCredentials): Promise<string | null> {
+  if (credentials.source === "env") return envOpenRosaUrl(credentials.baseUrl, credentials.token)
+  return credentials.openRosaUrl ?? cachedOpenRosaUrl(credentials.baseUrl, credentials.token)
+}
+
+export async function getKoboSettingsStatus(
+  event: H3Event,
+  /**
+   * Cookie credentials just saved (or null when just cleared): setCookie and
+   * deleteCookie don't change the cookies of the current request.
+   */
+  saved?: KoboCredentials | null,
+): Promise<KoboSettingsStatus> {
+  const fromCookie = saved === undefined ? credentialsFromCookies(event) : saved
   const fromEnv = credentialsFromEnv()
   const active = fromCookie ?? fromEnv
+
+  const openRosaUrl = active ? await knownOpenRosaUrl(active) : null
 
   return {
     configured: Boolean(active),
@@ -76,6 +109,8 @@ export function getKoboSettingsStatus(event: H3Event): KoboSettingsStatus {
     source: active?.source ?? null,
     tokenMasked: active ? maskToken(active.token) : null,
     hasCookieCredentials: Boolean(fromCookie),
+    openRosaUrl,
+    openRosaSuggestion: active && !openRosaUrl ? (openRosaCandidates(active.baseUrl)[0] ?? null) : null,
   }
 }
 
@@ -88,15 +123,16 @@ export function koboSessionCookieOptions() {
   }
 }
 
+/** Checks the token against the API host; returns the normalized API base URL. */
 export async function validateKoboCredentials(
   token: string,
   baseUrl: string,
-): Promise<void> {
+): Promise<string> {
   const normalized = normalizeBaseUrl(baseUrl)
   if (!normalized) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Invalid Kobo base URL. Use https://kf.kobotoolbox.org or https://eu.kobotoolbox.org",
+      statusMessage: "That doesn't look like a server address. Try kf.kobotoolbox.org, eu.kobotoolbox.org, or your own Kobo server's address.",
     })
   }
 
@@ -115,6 +151,7 @@ export async function validateKoboCredentials(
         Accept: "application/json",
       },
     })
+    return normalized
   } catch (err: unknown) {
     const fetchErr = err as {
       response?: { status?: number }
@@ -122,13 +159,21 @@ export async function validateKoboCredentials(
       message?: string
     }
 
-    throw createError({
-      statusCode: 400,
-      statusMessage:
-        fetchErr.data?.detail
+    const status = fetchErr.response?.status
+    const host = new URL(normalized).host
+    let message: string
+    if (status === 401 || status === 403) {
+      message = `${host} rejected the API token. Copy it again from ${host}/token/ and make sure it belongs to this server.`
+    }
+    else if (status === 404 || !status) {
+      message = `No Kobo server answered at ${host}. Check the address — it's the one you use to open KoboToolbox in your browser.`
+    }
+    else {
+      message = fetchErr.data?.detail
         ?? fetchErr.data?.message
-        ?? fetchErr.message
-        ?? "Could not connect to Kobo with the provided credentials",
-    })
+        ?? `Could not connect to ${host} (HTTP ${status}).`
+    }
+
+    throw createError({ statusCode: 400, statusMessage: message })
   }
 }

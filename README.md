@@ -268,7 +268,8 @@ echo "$GITHUB_PAT" | docker login ghcr.io -u <github-username> --password-stdin
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `NUXT_KOBO_API_TOKEN` | No* | Server-only Kobo API token. *Required unless users configure via **Settings** or you rely on cookies only. |
-| `NUXT_KOBO_BASE_URL` | No | Kobo server base URL. Default: `https://kf.kobotoolbox.org` |
+| `NUXT_KOBO_BASE_URL` | No | Kobo server address (the one you open in the browser). Default: `https://kf.kobotoolbox.org`. EU: `https://eu.kobotoolbox.org`. Self-hosted: your `kf.` address. |
+| `NUXT_KOBO_OPENROSA_URL` | No | Server that receives uploaded submissions. Leave empty — it's detected automatically (`kc.` server). Set it only if detection fails on a self-hosted install. |
 | `NUXT_PUBLIC_APP_NAME` | No | Application name in the UI. Default: `KoboFlux` |
 | `NUXT_PUBLIC_BASE_URL` | No | Optional API base for `useApi`. Leave empty for same-origin proxy. |
 | `KOBOFLUX_PORT` | No | Host port for Docker Compose. Default: `3000` |
@@ -276,7 +277,9 @@ echo "$GITHUB_PAT" | docker login ghcr.io -u <github-username> --password-stdin
 | `NUXT_PUBLIC_POSTHOG_HOST` | No | PostHog ingest host. Default: `https://us.i.posthog.com` |
 | `NUXT_PUBLIC_POSTHOG_ENABLED` | No | Set to `false` to disable analytics. Default: `true` |
 
-**Browser Settings** (alternative to env): open `/settings` to save token and base URL in HttpOnly session cookies. Cookie values take precedence over env when present.
+**Browser Settings** (alternative to env): open `/settings`, paste your API token and your Kobo server address, and save. Cookie values take precedence over env when present.
+
+The server address can be pasted in any form — `eu.kobotoolbox.org`, `https://kf.kobotoolbox.org/#/forms`, a `kc.` address or a self-hosted `https://kobo.myorg.org`. KoboFlux works out the API server and detects the separate submission (`kc.`) server that uploads go to; Settings shows which one it found. If detection fails on a self-hosted install, open **Submission server** in Settings (or set `NUXT_KOBO_OPENROSA_URL`) and enter it there.
 
 ## Analytics
 
