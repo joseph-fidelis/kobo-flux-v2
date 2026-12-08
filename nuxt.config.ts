@@ -3,6 +3,17 @@ import pkg from './package.json'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  nitro: {
+    // Cloudflare Workers (Workers Builds or `wrangler deploy`): deploy to the existing
+    // Worker instead of one named after the git repo, and keep vars set in the dashboard.
+    cloudflare: {
+      deployConfig: true,
+      wrangler: {
+        name: 'kobo-flux-v2',
+        keep_vars: true,
+      },
+    },
+  },
   runtimeConfig: {
     /** Server-only — never exposed to the browser. */
     koboApiToken: process.env.NUXT_KOBO_API_TOKEN ?? '',
@@ -17,7 +28,6 @@ export default defineNuxtConfig({
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
       posthogEnabled: process.env.NUXT_PUBLIC_POSTHOG_ENABLED !== 'false',
-      /** Support links shown after a successful upload; a button is hidden while its URL is empty. */
     },
   },
   vite: {
