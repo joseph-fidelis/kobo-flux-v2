@@ -1,6 +1,6 @@
 services:
   kobo-flux:
-    image: josephfidelis/koboflux-v2:latest
+    image: ghcr.io/joseph-fidelis/koboflux-v2:latest
     container_name: koboflux-v2
     restart: unless-stopped
     ports:

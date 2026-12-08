@@ -63,7 +63,7 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for more detail.
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/josephfidelis/kobo-flux-v2.git
+git clone https://github.com/joseph-fidelis/kobo-flux-v2.git
 cd kobo-flux-v2
 pnpm install
 ```
@@ -121,7 +121,7 @@ Deploy the `.output` directory to any Node-compatible host (Nitro `node-server` 
 
 ## Running with Docker
 
-The published image is **`josephfidelis/koboflux-v2`**. The API token is read from environment variables at runtime — never bake secrets into the image.
+The published image is **`ghcr.io/joseph-fidelis/koboflux-v2`** (GitHub Container Registry); a standalone guide lives in [`docs/DOCKER.md`](./docs/DOCKER.md). The API token is read from environment variables at runtime — never bake secrets into the image.
 
 ### 1. Configure environment
 
@@ -141,7 +141,7 @@ Other variables (`NUXT_KOBO_BASE_URL`, `NUXT_PUBLIC_APP_NAME`, etc.) are optiona
 
 ### 2. Docker Compose (recommended)
 
-Pull the latest image from Docker Hub and start the app:
+Pull the latest image from the GitHub Container Registry and start the app:
 
 ```bash
 docker compose pull
@@ -187,10 +187,10 @@ Environment variables are injected via `env_file: .env` — edit `.env` on the h
 
 ### 3. Docker (without Compose)
 
-**Pull and run** from Docker Hub:
+**Pull and run** from the GitHub Container Registry:
 
 ```bash
-docker pull josephfidelis/koboflux-v2:latest
+docker pull ghcr.io/joseph-fidelis/koboflux-v2:latest
 
 docker run -d \
   --name koboflux-v2 \
@@ -199,27 +199,27 @@ docker run -d \
   --env-file .env \
   -e HOST=0.0.0.0 \
   -e PORT=3000 \
-  josephfidelis/koboflux-v2:latest
+  ghcr.io/joseph-fidelis/koboflux-v2:latest
 ```
 
 **Build and run** from this repository:
 
 ```bash
-docker build -t josephfidelis/koboflux-v2:latest .
+docker build -t koboflux-v2:local .
 
 docker run -d \
   --name koboflux-v2 \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file .env \
-  josephfidelis/koboflux-v2:latest
+  koboflux-v2:local
 ```
 
 **Pin a version** instead of `latest`:
 
 ```bash
-docker pull josephfidelis/koboflux-v2:0.1.0
-docker run -d --name koboflux-v2 -p 3000:3000 --env-file .env josephfidelis/koboflux-v2:0.1.0
+docker pull ghcr.io/joseph-fidelis/koboflux-v2:1.1.0
+docker run -d --name koboflux-v2 -p 3000:3000 --env-file .env ghcr.io/joseph-fidelis/koboflux-v2:1.1.0
 ```
 
 **Stop and remove:**
@@ -231,32 +231,37 @@ docker rm koboflux-v2
 
 ### CI-published images
 
-Every push to `main` publishes to Docker Hub:
+Images are published to the **GitHub Container Registry** as [`ghcr.io/joseph-fidelis/koboflux-v2`](https://github.com/joseph-fidelis/kobo-flux-v2/pkgs/container/koboflux-v2) by [`.github/workflows/docker-publish.yml`](./.github/workflows/docker-publish.yml):
 
 | Tag | When |
 |-----|------|
-| `latest` | Every merge to `main` |
-| `0.1.0` | Every merge to `main` (matches `version` in `package.json`) |
-| `0.1.0`, `0.1`, … | Git tags like `v0.1.0` |
+| `latest` | Every push to `main` |
+| `1.1.0` | Every push to `main` (matches `version` in `package.json`) |
+| `1.1.0`, `1.1`, … | Git tags like `v1.1.0` |
+| short git SHA | Every published build |
 
-GitHub Actions secrets required: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. See [`.github/workflows/docker-publish.yml`](./.github/workflows/docker-publish.yml).
+Pull requests build the image but don't push it.
 
-**One-time setup (fixes `Username and password required`):**
+**Releasing a version:** bump `version` in `package.json`, push to `main`, then tag it:
 
-1. Create repository **`josephfidelis/koboflux-v2`** on [Docker Hub](https://hub.docker.com/) (if it does not exist).
-2. Create an access token: [Docker Hub → Account Settings → Security → New Access Token](https://hub.docker.com/settings/security)  
-   - Scope: **Read, Write** (or Read & Write) so CI can push images.
-3. In your **GitHub repo** → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**:
+```bash
+git tag -a v1.1.0 -m "v1.1.0"
+git push origin v1.1.0
+```
 
-   | Name | Value |
-   |------|--------|
-   | `DOCKERHUB_USERNAME` | `josephfidelis` (exact Docker Hub username) |
-   | `DOCKERHUB_TOKEN` | The token from step 2 (`dckr_pat_…`) — **not** your Docker Hub password |
-   | `POSTHOG_API_KEY` | PostHog project API key (`phc_…`) for analytics in official Docker builds (optional but recommended) |
+**Setup:** no registry secrets are needed — the workflow signs in with the built-in `GITHUB_TOKEN` (`packages: write`). Optional secret:
 
-4. Re-run the failed workflow (Actions → failed run → **Re-run jobs**).
+| Name | Value |
+|------|--------|
+| `POSTHOG_API_KEY` | PostHog project API key (`phc_…`) baked into official builds for analytics |
 
-The `punycode` deprecation line in logs is a harmless Node warning from an action dependency; it is not the cause of the login failure.
+**Make the image public (one time):** GHCR creates new packages as private. After the first successful run, open the repository's **Packages** → `koboflux-v2` → **Package settings** → **Change visibility** → **Public**, so `docker pull` works without logging in.
+
+**Private image?** Log in first with a GitHub [personal access token](https://github.com/settings/tokens) that has `read:packages`:
+
+```bash
+echo "$GITHUB_PAT" | docker login ghcr.io -u <github-username> --password-stdin
+```
 
 ## Environment variables
 
@@ -287,7 +292,7 @@ NUXT_PUBLIC_POSTHOG_ENABLED=false
 
 Or leave `NUXT_PUBLIC_POSTHOG_KEY` empty. For local testing with your own PostHog project, set the key in `.env`.
 
-Official CI builds use the `POSTHOG_API_KEY` GitHub Actions secret (see [CI / Docker Hub](#ci--docker-hub)).
+Official CI builds use the `POSTHOG_API_KEY` GitHub Actions secret (see [CI-published images](#ci-published-images)).
 
 ## Uploading submissions
 

@@ -1,28 +1,3 @@
-# Docker Hub listing copy
-
-
----
-
-## Short description (Overview — max ~100 characters)
-
-```
-Open-source web UI for KoboToolbox: forms, submissions, bulk upload. Node 22, port 3000.
-```
-
-Alternative (shorter):
-
-```
-KoboFlux v2 — modern KoboToolbox dashboard. Run with docker compose and your API token.
-```
-
----
-
-## Full description
-
-Copy everything below into **Full description**:
-
----
-
 # KoboFlux v2
 
 **KoboFlux v2** is an open-source web interface for [KoboToolbox](https://www.kobotoolbox.org/). Browse forms, view submissions, export data, and bulk-upload Excel rows — with your Kobo API token kept on the server, never in the browser.
@@ -31,9 +6,11 @@ Copy everything below into **Full description**:
 
 ## Image
 
-| Registry | Tag examples |
-|----------|----------------|
-| `josephfidelis/koboflux-v2` | `latest`, `1.0.0`, git SHA |
+| Registry | Image | Tag examples |
+|----------|-------|--------------|
+| GitHub Container Registry | `ghcr.io/joseph-fidelis/koboflux-v2` | `latest`, `1.1.0`, `1.1`, git SHA |
+
+Package page: https://github.com/joseph-fidelis/kobo-flux-v2/pkgs/container/koboflux-v2
 
 ## Requirements
 
@@ -56,7 +33,7 @@ NUXT_PUBLIC_BASE_URL=
 ```yaml
 services:
   kobo-flux:
-    image: josephfidelis/koboflux-v2:latest
+    image: ghcr.io/joseph-fidelis/koboflux-v2:latest
     container_name: koboflux-v2
     restart: unless-stopped
     ports:
@@ -99,7 +76,7 @@ KOBOFLUX_PORT=8080 docker compose up -d
 **Pull and run:**
 
 ```bash
-docker pull josephfidelis/koboflux-v2:latest
+docker pull ghcr.io/joseph-fidelis/koboflux-v2:latest
 
 docker run -d \
   --name koboflux-v2 \
@@ -110,7 +87,7 @@ docker run -d \
   -e NUXT_PUBLIC_APP_NAME=KoboFlux \
   -e HOST=0.0.0.0 \
   -e PORT=3000 \
-  josephfidelis/koboflux-v2:latest
+  ghcr.io/joseph-fidelis/koboflux-v2:latest
 ```
 
 **Using an env file (preferred):**
@@ -121,14 +98,14 @@ docker run -d \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file .env \
-  josephfidelis/koboflux-v2:latest
+  ghcr.io/joseph-fidelis/koboflux-v2:latest
 ```
 
 **Pin a version:**
 
 ```bash
-docker pull josephfidelis/koboflux-v2:1.0.0
-docker run -d --name koboflux-v2 -p 3000:3000 --env-file .env josephfidelis/koboflux-v2:1.0.0
+docker pull ghcr.io/joseph-fidelis/koboflux-v2:1.1.0
+docker run -d --name koboflux-v2 -p 3000:3000 --env-file .env ghcr.io/joseph-fidelis/koboflux-v2:1.1.0
 ```
 
 **Stop and remove:**
@@ -166,7 +143,6 @@ docker stop koboflux-v2 && docker rm koboflux-v2
 ## Supported tags
 
 - `latest` — current `main` branch
-- `1.0.0`, `0.1.0`, … — matches `version` in `package.json` on each release
+- `1.1.0`, … — matches `version` in `package.json` on `main`, and git tags like `v1.1.0`
+- `1.1`, … — latest patch of a minor release (from git tags)
 - Short git SHA tags from CI
-
----
