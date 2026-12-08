@@ -1,18 +1,6 @@
 <script setup lang="ts">
-import {
-  BadgeCheck,
-  Bell,
-  ChevronsUpDown,
-  Settings,
-  LogOut,
-  Sparkles,
-} from "lucide-vue-next"
-
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar"
+import { ChevronsUpDown, Coffee, Compass, Moon, Settings, Sun, Users } from 'lucide-vue-next'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,92 +9,114 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from "@/components/ui/sidebar"
+} from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
+import { tourForRoute } from '~/lib/tours'
+import { SUPPORT_LINKS } from '~/lib/supportLinks'
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 
-const props = defineProps<{
-  user: {
-    name: string
-    email: string
-    avatar: string
-  }
-}>()
+const BUY_ME_A_COFFEE_URL = SUPPORT_LINKS.buyMeACoffee
 
 const { isMobile } = useSidebar()
+const { user, loading, displayName, initials, load } = useCurrentUser()
+const route = useRoute()
+
+// Retry after the user connects Kobo on the settings page.
+watch(() => route.path, () => {
+  if (!user.value && !loading.value) load(true)
+})
+const colorMode = useColorMode()
+
+const isDark = computed(() => colorMode.value === 'dark')
+const tour = useTour()
+
+/** Replay this page's tour, or the dashboard tour on pages without one. */
+async function replayTour() {
+  const id = tourForRoute(route.name)
+  if (id) {
+    tour.start(id)
+    return
+  }
+  await navigateTo('/')
+  tour.start('dashboard')
+}
+
+function toggleTheme() {
+  colorMode.preference = isDark.value ? 'light' : 'dark'
+}
+
+onMounted(() => load())
 </script>
 
 <template>
   <SidebarMenu>
-    <SidebarMenuItem>
+    <SidebarMenuItem data-tour="user-menu">
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <SidebarMenuButton size="lg"
-            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-            <Avatar class="h-8 w-8 rounded-lg">
-              <AvatarImage :src="user.avatar" :alt="user.name" />
-              <AvatarFallback class="rounded-lg">
-                CN
+          <SidebarMenuButton
+            size="lg"
+            :tooltip="displayName || 'Account'"
+            class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+          >
+            <Avatar class="size-8 rounded-lg">
+              <AvatarImage v-if="user?.gravatar" :src="user.gravatar" :alt="displayName" />
+              <AvatarFallback class="rounded-lg bg-primary text-xs font-semibold text-primary-foreground">
+                {{ initials || 'KF' }}
               </AvatarFallback>
             </Avatar>
-            <div class="grid flex-1 text-left text-sm leading-tight">
-              <span class="truncate font-medium">{{ user.name }}</span>
-              <span class="truncate text-xs">{{ user.email }}</span>
+            <div v-if="user" class="grid flex-1 text-left text-sm leading-tight">
+              <span class="truncate font-medium">{{ displayName }}</span>
+              <span class="truncate text-xs text-muted-foreground">{{ user.email || user.username }}</span>
             </div>
-            <ChevronsUpDown class="ml-auto size-4" />
+            <div v-else-if="loading" class="grid flex-1 gap-1.5">
+              <Skeleton class="h-3 w-24" />
+              <Skeleton class="h-2.5 w-32" />
+            </div>
+            <div v-else class="grid flex-1 text-left text-sm leading-tight">
+              <span class="truncate font-medium">Not connected</span>
+              <span class="truncate text-xs text-muted-foreground">Add a Kobo token in Settings</span>
+            </div>
+            <ChevronsUpDown class="ml-auto size-4 text-muted-foreground" />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent class="w-[--reka-dropdown-menu-trigger-width] min-w-56 rounded-lg"
-          :side="isMobile ? 'bottom' : 'right'" align="end" :side-offset="4">
-          <DropdownMenuLabel class="p-0 font-normal">
-            <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-              <Avatar class="h-8 w-8 rounded-lg">
-                <AvatarImage :src="user.avatar" :alt="user.name" />
-                <AvatarFallback class="rounded-lg">
-                  CN
-                </AvatarFallback>
-              </Avatar>
-              <div class="grid flex-1 text-left text-sm leading-tight">
-                <span class="truncate font-semibold">{{ user.name }}</span>
-                <span class="truncate text-xs">{{ user.email }}</span>
-              </div>
+
+        <DropdownMenuContent
+          class="w-(--reka-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+          :side="isMobile ? 'bottom' : 'right'"
+          align="end"
+          :side-offset="4"
+        >
+          <DropdownMenuLabel v-if="user" class="font-normal">
+            <div class="grid text-sm leading-tight">
+              <span class="truncate font-semibold">{{ displayName }}</span>
+              <span class="truncate text-xs text-muted-foreground">@{{ user.username }}</span>
             </div>
           </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem>
-              <Sparkles />
-              Documentation
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
+          <DropdownMenuSeparator v-if="user" />
+
           <DropdownMenuGroup>
             <DropdownMenuItem as-child>
-              <NuxtLink to="/admin/profile" class="flex items-center gap-2">
-                <BadgeCheck />
-                Profile
-              </NuxtLink>
+              <NuxtLink to="/users"><Users />Team</NuxtLink>
             </DropdownMenuItem>
-
-            <DropdownMenuItem>
-              <Bell />
-              Notifications
+            <DropdownMenuItem as-child>
+              <NuxtLink to="/settings"><Settings />Settings</NuxtLink>
             </DropdownMenuItem>
-
-            <DropdownMenuItem>
-              <Settings />
-              Settings
+            <!-- Keep the menu open so the theme change is visible in place. -->
+            <DropdownMenuItem @select.prevent="toggleTheme">
+              <Moon v-if="!isDark" />
+              <Sun v-else />
+              {{ isDark ? 'Light mode' : 'Dark mode' }}
             </DropdownMenuItem>
-
           </DropdownMenuGroup>
+
           <DropdownMenuSeparator />
-          <DropdownMenuItem>
-            <LogOut />
-            Log out
+          <DropdownMenuItem @select="replayTour">
+            <Compass />Take the tour
+          </DropdownMenuItem>
+          <DropdownMenuItem as-child>
+            <a :href="BUY_ME_A_COFFEE_URL" target="_blank" rel="noopener noreferrer">
+              <Coffee />Buy me a coffee
+            </a>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

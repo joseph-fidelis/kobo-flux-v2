@@ -1,25 +1,33 @@
 <template>
   <div class="flex flex-col gap-6 p-6">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-semibold tracking-tight">Forms</h1>
-        <Badge v-if="!pending && !error" variant="secondary">
-          {{ forms.length }}
-        </Badge>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl font-semibold tracking-tight">Forms</h1>
+          <Badge v-if="!pending && !error" variant="secondary" class="tabular-nums">
+            {{ forms.length }}
+          </Badge>
+        </div>
+        <p class="mt-1 text-sm text-muted-foreground">
+          Every form and survey on your Kobo account
+        </p>
+      </div>
+      <div class="relative w-full sm:w-72" data-tour="forms-search">
+        <Search class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          v-model="query"
+          type="search"
+          placeholder="Search by name or owner…"
+          aria-label="Search forms"
+          class="pl-8"
+          :disabled="pending"
+        />
       </div>
     </div>
 
-    <div
-      v-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-if="error" :message="error" retryable @retry="refresh" />
 
-    <div class="rounded-lg border border-border">
+    <div class="overflow-hidden rounded-lg border border-border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
@@ -27,7 +35,7 @@
             <TableHead>Owner</TableHead>
             <TableHead>Type</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead >Submissions</TableHead>
+            <TableHead class="text-right">Submissions</TableHead>
             <TableHead>Created</TableHead>
             <TableHead>Last modified</TableHead>
             <TableHead class="w-12">
@@ -53,20 +61,33 @@
             No forms found on this account.
           </TableEmpty>
 
-          <TableRow v-for="form in forms" v-else :key="form.uid">
-            <TableCell class="font-medium">{{ form.name }}</TableCell>
+          <TableEmpty v-else-if="filteredForms.length === 0" :colspan="8">
+            <span class="text-muted-foreground">
+              No forms match “{{ query }}”.
+              <button type="button" class="ml-1 font-medium text-foreground underline underline-offset-2" @click="query = ''">
+                Clear search
+              </button>
+            </span>
+          </TableEmpty>
+
+          <TableRow v-for="(form, index) in filteredForms" v-else :key="form.uid" class="group">
+            <TableCell class="max-w-xs font-medium" :data-tour="index === 0 ? 'forms-first-row' : undefined">
+              <NuxtLink :to="`/forms/${form.uid}`" class="block truncate hover:underline underline-offset-2" :title="form.name">
+                {{ form.name }}
+              </NuxtLink>
+            </TableCell>
             <TableCell class="text-muted-foreground">
               {{ formatOwner(form.owner, form) }}
             </TableCell>
             <TableCell class="uppercase text-muted-foreground">
               {{ form.asset_type }}
             </TableCell>
-            <TableCell>
+            <TableCell :data-tour="index === 0 ? 'forms-status' : undefined">
               <Badge :variant="deploymentStatusVariant(form.deployment_status)">
                 {{ formatDeploymentStatus(form.deployment_status) }}
               </Badge>
             </TableCell>
-            <TableCell class="tabular-nums">
+            <TableCell class="text-right tabular-nums" :data-tour="index === 0 ? 'forms-submissions' : undefined">
               {{ form.deployment__submission_count ?? 0 }}
             </TableCell>
             <TableCell class="text-muted-foreground">
@@ -78,22 +99,27 @@
             <TableCell>
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
-                  <Button variant="ghost" size="icon" class="h-8 w-8">
-                    <MoreVertical class="h-4 w-4" />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    class="text-muted-foreground data-[state=open]:bg-accent"
+                    :data-tour="index === 0 ? 'forms-actions' : undefined"
+                  >
+                    <MoreHorizontal />
                     <span class="sr-only">Open menu</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" class="w-44">
-                  <DropdownMenuItem @click="viewDetails(form.uid)">
-                    <FileText class="h-4 w-4" />
+                  <DropdownMenuItem @select="viewDetails(form.uid)">
+                    <FileText />
                     View details
                   </DropdownMenuItem>
-                  <DropdownMenuItem @click="viewSubmissions(form.uid)">
-                    <Inbox class="h-4 w-4" />
+                  <DropdownMenuItem @select="viewSubmissions(form.uid)">
+                    <Inbox />
                     View submissions
                   </DropdownMenuItem>
-                  <DropdownMenuItem @click="uploadData(form.uid)">
-                    <UploadCloud class="h-4 w-4" />
+                  <DropdownMenuItem @select="uploadData(form.uid)">
+                    <UploadCloud />
                     Upload data
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -107,6 +133,7 @@
 </template>
 
 <script lang="ts" setup>
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -125,12 +152,23 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { FileText, Inbox, MoreVertical, UploadCloud } from 'lucide-vue-next'
+import { Input } from '@/components/ui/input'
+import { FileText, Inbox, MoreHorizontal, Search, UploadCloud } from 'lucide-vue-next'
 import { useForms } from '~/composables/forms/useForms'
 
 definePageMeta({ layout: 'admin-layout' })
 
 const { forms, pending, error, refresh, viewDetails, viewSubmissions, uploadData, formatOwner } = useForms()
 const { formatDate } = useFormatDate()
+
+const query = ref('')
+const filteredForms = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (!q) return forms.value
+  return forms.value.filter(form =>
+    form.name?.toLowerCase().includes(q)
+    || formatOwner(form.owner, form).toLowerCase().includes(q),
+  )
+})
 const { formatDeploymentStatus, deploymentStatusVariant } = useAssetStatus()
 </script>

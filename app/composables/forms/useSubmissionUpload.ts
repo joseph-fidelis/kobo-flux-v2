@@ -7,8 +7,10 @@ import type {
 import {
   buildKoboLabelExportPayload,
   buildKoboXmlExportPayload,
+  isSystemExportColumn,
   sleep,
 } from '~/lib/helpers/koboExport'
+import { buildHeadersFromContent } from '~/lib/helpers/formContentHeaders'
 import { fetchKoboExportHeaders } from '~/lib/helpers/koboExportJob'
 import {
   FORM_ID_RESOLUTION_ERROR,
@@ -147,7 +149,8 @@ export function useSubmissionUpload(formUid: MaybeRefOrGetter<string | undefined
     }
   }
 
-  async function fetchExpectedExportHeaders(assetUid: string) {
+  async function fetchExpectedExportHeaders(asset: Asset) {
+    const assetUid = asset.uid
     headersPending.value = true
     try {
       const labelHeaders = await fetchKoboExportHeaders(
@@ -155,6 +158,16 @@ export function useSubmissionUpload(formUid: MaybeRefOrGetter<string | undefined
         assetUid,
         buildKoboLabelExportPayload(),
       )
+
+      // A form with no submissions exports an empty sheet (no header row), so build
+      // the same headers from the form definition instead.
+      if (!labelHeaders.some(header => !isSystemExportColumn(header))) {
+        const fromContent = buildHeadersFromContent(asset.content)
+        expectedHeaders.value = fromContent.labelHeaders
+        labelToXpath.value = buildLabelToXpathMap(fromContent.labelHeaders, fromContent.xpathHeaders)
+        return
+      }
+
       const xpathHeaders = await fetchKoboExportHeaders(
         submissionApi,
         assetUid,
@@ -201,8 +214,7 @@ export function useSubmissionUpload(formUid: MaybeRefOrGetter<string | undefined
       }
 
       await resolveFormMeta(asset, deploymentData)
-      await fetchExpectedExportHeaders(id)
-      
+      await fetchExpectedExportHeaders(asset)
     } catch (err: unknown) {
       const apiErr = err as { message?: string }
       error.value = apiErr.message ?? 'Failed to load form export headers'

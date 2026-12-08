@@ -16,7 +16,7 @@ const props = defineProps<{
     :class="cn(
       'inline-flex h-8 w-8 items-center justify-center rounded-lg text-[12px] font-medium transition-colors cursor-pointer border',
       props.isActive
-        ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-500'
+        ? 'bg-primary text-primary-foreground border-primary hover:bg-primary/90'
         : 'bg-transparent text-muted-foreground border-border hover:bg-muted hover:text-foreground',
       props.class,
     )"

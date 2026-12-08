@@ -7,6 +7,8 @@ export default defineNuxtConfig({
     /** Server-only — never exposed to the browser. */
     koboApiToken: process.env.NUXT_KOBO_API_TOKEN ?? '',
     koboBaseUrl: process.env.NUXT_KOBO_BASE_URL ?? 'https://kf.kobotoolbox.org',
+    /** OpenRosa (submission) server. Leave empty to derive it: kf.* → kc.*, eu.* → kc-eu.*. */
+    koboOpenRosaUrl: process.env.NUXT_KOBO_OPENROSA_URL ?? '',
     public: {
       appName: process.env.NUXT_PUBLIC_APP_NAME ?? 'KoboFlux',
       appVersion: pkg.version,
@@ -15,6 +17,7 @@ export default defineNuxtConfig({
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
       posthogEnabled: process.env.NUXT_PUBLIC_POSTHOG_ENABLED !== 'false',
+      /** Support links shown after a successful upload; a button is hidden while its URL is empty. */
     },
   },
   vite: {
@@ -50,8 +53,8 @@ export default defineNuxtConfig({
     componentDir: '@/components/ui'
   },
   colorMode: {
-    preference: 'light',   // default theme
-    fallback: 'light',     // if system preference unavailable
+    preference: 'dark',    // default theme
+    fallback: 'dark',      // if system preference unavailable
     classSuffix: '',       // results in .light / .dark classes
     storageKey: 'nuxt-color-mode'
   },

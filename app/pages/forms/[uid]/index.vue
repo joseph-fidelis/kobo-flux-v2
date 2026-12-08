@@ -2,70 +2,34 @@
   <div class="flex flex-col gap-6 p-6">
     <div class="flex items-center justify-between gap-4">
       <Button variant="ghost" size="sm" as-child>
-        <NuxtLink to="/forms" class="flex items-center gap-1.5 text-muted-foreground">
-          <ArrowLeft class="h-4 w-4" />
+        <NuxtLink to="/forms" class="-ml-2 text-muted-foreground">
+          <ArrowLeft />
           Back to forms
         </NuxtLink>
       </Button>
 
       <div v-if="form && !pending" class="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadFormJson"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'json' ? 'Downloading…' : 'JSON' }}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadFormXml"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'xml' ? 'Downloading…' : 'XML' }}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadFormXlsx"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'xlsx' ? 'Downloading…' : 'XLSX' }}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          as-child
-        >
+        <div data-tour="form-export" class="inline-flex">
+          <ExportMenu :downloading="downloading" @select="onExport" />
+        </div>
+        <Button variant="outline" size="sm" as-child data-tour="form-upload">
           <NuxtLink :to="{ path: '/forms/upload', query: { form: form.uid } }">
-            <Upload class="mr-2 h-4 w-4" />
+            <Upload />
             Upload data
           </NuxtLink>
         </Button>
-      
+        <Button size="sm" as-child data-tour="form-submissions">
+          <NuxtLink :to="{ path: '/forms/submissions', query: { form: form.uid } }">
+            <Inbox />
+            View submissions
+          </NuxtLink>
+        </Button>
       </div>
     </div>
 
-    <div
-      v-if="downloadError"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ downloadError }}
-    </div>
+    <ErrorBanner v-if="downloadError" :message="downloadError" />
 
-    <div
-      v-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-if="error" :message="error" retryable @retry="refresh" />
 
     <template v-if="pending">
       <div class="space-y-2">
@@ -79,7 +43,7 @@
     </template>
 
     <template v-else-if="form">
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3 self-start" data-tour="form-header">
         <h1 class="text-2xl font-semibold tracking-tight">{{ form.name }}</h1>
         <Badge :variant="deploymentStatusVariant(form.deployment_status)">
           {{ formatDeploymentStatus(form.deployment_status) }}
@@ -87,7 +51,7 @@
       </div>
 
       <div class="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card data-tour="form-overview">
           <CardHeader>
             <CardTitle>Overview</CardTitle>
             <CardDescription>General form metadata</CardDescription>
@@ -124,7 +88,7 @@
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-tour="form-deployment">
           <CardHeader>
             <CardTitle>Deployment</CardTitle>
             <CardDescription>Publish and collection status</CardDescription>
@@ -163,7 +127,7 @@
         </Card>
       </div>
 
-      <Card v-if="hasDeploymentLinks">
+      <Card v-if="hasDeploymentLinks" data-tour="form-links">
         <CardHeader>
           <CardTitle>Collection links</CardTitle>
           <CardDescription>Enketo web form URLs for data collection</CardDescription>
@@ -242,6 +206,9 @@
 </template>
 
 <script lang="ts" setup>
+import type { ExportFormat } from '@/components/app-specific/ExportMenu.vue'
+import ExportMenu from '@/components/app-specific/ExportMenu.vue'
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -252,7 +219,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ArrowLeft, Download, ExternalLink, Upload } from 'lucide-vue-next'
+import { ArrowLeft, ExternalLink, Inbox, Upload } from 'lucide-vue-next'
 import { useFormDetail } from '~/composables/forms/useFormDetail'
 
 definePageMeta({ layout: 'admin-layout' })
@@ -279,4 +246,13 @@ const {
 
 const { formatDateTime } = useFormatDate()
 const { formatDeploymentStatus, deploymentStatusVariant } = useAssetStatus()
+
+function onExport(format: ExportFormat) {
+  const handlers = {
+    json: downloadFormJson,
+    xml: downloadFormXml,
+    xlsx: downloadFormXlsx,
+  }
+  handlers[format]()
+}
 </script>

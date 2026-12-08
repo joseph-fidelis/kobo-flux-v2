@@ -1,22 +1,28 @@
-<!-- /layouts/app.vue -->
 <script setup lang="ts">
+import { Coffee, PlayCircle } from 'lucide-vue-next'
 import AppSidebar from '@/components/app-specific/AppSidebar.vue'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Separator } from "@/components/ui/separator"
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { Bell, LogOut, User } from 'lucide-vue-next'
+import OnboardingTour from '@/components/app-specific/OnboardingTour.vue'
+import { Separator } from '@/components/ui/separator'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { Button } from '@/components/ui/button'
+import { SUPPORT_LINKS } from '~/lib/supportLinks'
 
+const { track } = useAnalytics()
 
+const route = useRoute()
 
+const sectionTitles: Record<string, string> = {
+  '/': 'Dashboard',
+  '/forms': 'Forms',
+  '/users': 'Team',
+  '/settings': 'Settings',
+}
 
-
-
+const sectionTitle = computed(() => {
+  if (sectionTitles[route.path]) return sectionTitles[route.path]
+  const section = `/${route.path.split('/')[1] ?? ''}`
+  return sectionTitles[section] ?? ''
+})
 </script>
 
 <template>
@@ -24,43 +30,48 @@ import { Bell, LogOut, User } from 'lucide-vue-next'
     <AppSidebar />
 
     <SidebarInset class="bg-background">
+      <header
+        class="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/85 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/70"
+      >
+        <SidebarTrigger class="text-muted-foreground hover:text-foreground" />
+        <Separator orientation="vertical" class="mx-1 h-4!" />
+        <span class="text-sm font-medium text-muted-foreground">{{ sectionTitle }}</span>
 
-      <!-- Header -->
-      <header class="flex  shrink-0 items-center justify-between bg-background border-b border-border px-3 py-3">
-
-        <!-- Left: trigger + logo -->
-        <div class="flex items-center gap-">
-          <SidebarTrigger
-            class="text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg p-2 transition-all border-none bg-transparent cursor-pointer"
-          />
-          <Separator orientation="vertical" class="h-4 bg-muted" />
-        </div>
-
-        <!-- Right: notifications + user info + sign out -->
-        <div class="flex items-center gap-3">
-
-        
-          <DropdownMenu @update:open="open => open">
-          
-            <DropdownMenuContent
-              align="end"
-              class="w-80 bg-card border-border p-0 overflow-hidden"
+        <div class="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" as-child class="text-muted-foreground hover:text-foreground">
+            <a
+              :href="SUPPORT_LINKS.tutorialVideo"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Watch how to use KoboFlux (YouTube)"
+              @click="track('support_link_clicked', { target: 'tutorial', source: 'header' })"
             >
-              <DropdownMenuLabel class="px-4 py-3 text-[13px] font-semibold text-foreground border-b border-border">
-                User
-              </DropdownMenuLabel>
-              
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <PlayCircle class="text-[#FF0000]" />
+              <span class="hidden sm:inline">How to use</span>
+            </a>
+          </Button>
+          <Button variant="ghost" size="sm" as-child class="text-muted-foreground hover:text-foreground">
+            <a
+              :href="SUPPORT_LINKS.buyMeACoffee"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Buy me a coffee"
+              @click="track('support_link_clicked', { target: 'buymeacoffee', source: 'header' })"
+            >
+              <Coffee class="text-[#FFDD00]" />
+              <span class="hidden sm:inline">Buy me a coffee</span>
+            </a>
+          </Button>
         </div>
-
       </header>
 
-      <!-- Page content -->
-      <div class="flex flex-1 flex-col bg-background">
+      <main class="mx-auto flex w-full max-w-7xl flex-1 flex-col">
         <slot />
-      </div>
-
+      </main>
     </SidebarInset>
+
+    <ClientOnly>
+      <OnboardingTour />
+    </ClientOnly>
   </SidebarProvider>
 </template>

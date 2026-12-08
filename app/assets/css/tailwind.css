@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -35,9 +36,9 @@
   --sidebar-accent-foreground: oklch(0.3012 0 0);
   --sidebar-border: oklch(0.8434 0.0231 87.1621);
   --sidebar-ring: oklch(0.3012 0 0);
-  --font-sans: "Inter", sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Playfair Display", serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 0.5rem;
   --shadow-x: 0px;
   --shadow-y: 4px;
@@ -55,52 +56,46 @@
   --shadow-2xl: 0px 4px 10px 0px hsl(0 0% 0% / 0.25);
   --tracking-normal: 0.01em;
   --spacing: 0.25rem;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .dark {
-  /* #0A0E1A — dark navy page background */
-  --background: #0A0E1A;
-  --foreground: #e2e8f0;
-  /* #161b27 — elevated card surface */
-  --card: #161b27;
-  --card-foreground: #e2e8f0;
-  /* #161b27 — popovers match card surface */
-  --popover: #161b27;
-  --popover-foreground: #e2e8f0;
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
-  /* #1a2030 — secondary / input backgrounds */
-  --secondary: #1a2030;
-  --secondary-foreground: #e2e8f0;
-  /* #1a2030 — muted rows, sub-cards */
-  --muted: #1a2030;
-  --muted-foreground: #64748b;
-  /* #252f42 — accent / hover highlight */
-  --accent: #252f42;
-  --accent-foreground: #e2e8f0;
+  /* Warm charcoal, mirroring the light theme's beige/charcoal pairing (hue ~85). */
+  --background: oklch(0.2050 0.0060 85.0000);
+  --foreground: oklch(0.9200 0.0120 88.0000);
+  --card: oklch(0.2400 0.0070 85.0000);
+  --card-foreground: oklch(0.9200 0.0120 88.0000);
+  --popover: oklch(0.2500 0.0070 85.0000);
+  --popover-foreground: oklch(0.9200 0.0120 88.0000);
+  --primary: oklch(0.9195 0.0169 88.0030);
+  --primary-foreground: oklch(0.2350 0 0);
+  --secondary: oklch(0.2900 0.0080 85.0000);
+  --secondary-foreground: oklch(0.9200 0.0120 88.0000);
+  --muted: oklch(0.2800 0.0080 85.0000);
+  --muted-foreground: oklch(0.7100 0.0150 84.5932);
+  --accent: oklch(0.3100 0.0090 85.0000);
+  --accent-foreground: oklch(0.9200 0.0120 88.0000);
   --destructive: oklch(0.6368 0.2078 25.3313);
-  --destructive-foreground: #ffffff;
-  /* #1e2535 — default border */
-  --border: #1e2535;
-  --input: #1e2535;
-  --ring: #3b82f6;
+  --destructive-foreground: oklch(1.0000 0 0);
+  --border: oklch(0.3200 0.0080 85.0000);
+  --input: oklch(0.3400 0.0080 85.0000);
+  --ring: oklch(0.7500 0.0150 85.0000);
   --chart-1: oklch(0.6863 0.1743 34.2614);
   --chart-2: oklch(0.8590 0.0209 74.6369);
   --chart-3: oklch(0.6348 0.0113 81.7875);
   --chart-4: oklch(0.4681 0.0069 84.5829);
   --chart-5: oklch(0.3523 0 0);
-  /* #0A0E1A — sidebar matches page bg */
-  --sidebar: #0A0E1A;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #252f42;
-  --sidebar-accent-foreground: #e2e8f0;
-  --sidebar-border: #1e2535;
-  --sidebar-ring: #3b82f6;
-  --font-sans: "Inter", sans-serif;
+  --sidebar: oklch(0.1800 0.0050 85.0000);
+  --sidebar-foreground: oklch(0.9200 0.0120 88.0000);
+  --sidebar-primary: oklch(0.9195 0.0169 88.0030);
+  --sidebar-primary-foreground: oklch(0.2350 0 0);
+  --sidebar-accent: oklch(0.2700 0.0080 85.0000);
+  --sidebar-accent-foreground: oklch(0.9200 0.0120 88.0000);
+  --sidebar-border: oklch(0.2900 0.0080 85.0000);
+  --sidebar-ring: oklch(0.7500 0.0150 85.0000);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Playfair Display", serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 0.5rem;
   --shadow-x: 0px;
   --shadow-y: 6px;
@@ -183,7 +178,19 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
     letter-spacing: var(--tracking-normal);
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Motion: keep fades for comprehension, drop movement for users who ask for less. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

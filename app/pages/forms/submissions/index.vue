@@ -3,42 +3,16 @@
     <div class="flex items-center justify-between gap-4">
       <Button variant="ghost" size="sm" as-child>
         <NuxtLink
-          :to="`/forms`"
-          class="flex items-center gap-1.5 text-muted-foreground"
+          :to="form ? `/forms/${form.uid}` : '/forms'"
+          class="-ml-2 text-muted-foreground"
         >
-          <ArrowLeft class="h-4 w-4" />
-          Back to forms
+          <ArrowLeft />
+          {{ form ? 'Back to form' : 'Back to forms' }}
         </NuxtLink>
       </Button>
 
       <div v-if="form && !pending" class="flex flex-wrap items-center justify-end gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadSubmissionJson"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'json' ? 'Downloading…' : 'JSON' }}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadSubmissionXml"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'xml' ? 'Downloading…' : 'XML' }}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!!downloading"
-          @click="downloadSubmissionXlsx"
-        >
-          <Download class="mr-2 h-4 w-4" />
-          {{ downloading === 'xlsx' ? 'Downloading…' : 'XLSX' }}
-        </Button>
+        <ExportMenu :downloading="downloading" @select="onExport" />
       </div>
     </div>
 
@@ -54,12 +28,7 @@
       <span class="text-muted-foreground"> · exports limited to {{ pageSize }} most recent submissions</span>
     </p>
 
-    <div
-      v-if="downloadError"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ downloadError }}
-    </div>
+    <ErrorBanner v-if="downloadError" :message="downloadError" />
 
     <div
       v-if="!hasForm"
@@ -69,53 +38,57 @@
       <NuxtLink to="/forms" class="text-primary hover:underline">forms list</NuxtLink>.
     </div>
 
-    <div
-      v-else-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-else-if="error" :message="error" retryable @retry="refresh" />
 
     <template v-else>
-      <div class="rounded-lg border border-border">
+      <div class="overflow-x-auto rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>ID</TableHead>
-              <TableHead>UUID</TableHead>
-              <TableHead>Submitted</TableHead>
+              <TableHead class="w-20">ID</TableHead>
+              <TableHead class="whitespace-nowrap">Submitted</TableHead>
+              <TableHead
+                v-for="column in columns"
+                :key="column.key"
+                class="max-w-[16rem] truncate"
+                :title="column.label"
+              >
+                {{ column.label }}
+              </TableHead>
               <TableHead>Validation</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             <template v-if="pending">
               <TableRow v-for="i in 5" :key="i">
-                <TableCell><Skeleton class="h-4 w-16" /></TableCell>
-                <TableCell><Skeleton class="h-4 w-24" /></TableCell>
+                <TableCell><Skeleton class="h-4 w-12" /></TableCell>
                 <TableCell><Skeleton class="h-4 w-36" /></TableCell>
+                <TableCell v-for="column in columns" :key="column.key"><Skeleton class="h-4 w-28" /></TableCell>
                 <TableCell><Skeleton class="h-5 w-24 rounded-full" /></TableCell>
               </TableRow>
             </template>
 
-            <TableEmpty v-else-if="submissions.length === 0" :colspan="4">
+            <TableEmpty v-else-if="submissions.length === 0" :colspan="3 + columns.length">
               No submissions found for this form.
             </TableEmpty>
 
             <TableRow v-for="submission in submissions" v-else :key="submissionKey(submission)">
-              <TableCell class="font-medium tabular-nums">
+              <TableCell
+                class="font-medium tabular-nums"
+                :title="`UUID: ${formatSubmissionUuidFull(submission)}`"
+              >
                 {{ formatSubmissionId(submission) }}
               </TableCell>
-              <TableCell
-                class="font-mono text-xs text-muted-foreground"
-                :title="formatSubmissionUuidFull(submission)"
-              >
-                {{ formatSubmissionUuid(submission) }}
-              </TableCell>
-              <TableCell class="text-muted-foreground">
+              <TableCell class="whitespace-nowrap text-muted-foreground">
                 {{ submission._submission_time ? formatDateTime(submission._submission_time) : '—' }}
+              </TableCell>
+              <TableCell
+                v-for="column in columns"
+                :key="column.key"
+                class="max-w-[16rem] truncate"
+                :title="formatAnswer(submission, column.key)"
+              >
+                {{ formatAnswer(submission, column.key) }}
               </TableCell>
               <TableCell>
                 <Badge :variant="validationStatusVariant(submission._validation_status)">
@@ -131,7 +104,7 @@
         v-if="!pending && totalCount > 0"
         class="flex flex-col items-center justify-between gap-4 sm:flex-row"
       >
-        <p class="text-sm text-muted-foreground">
+        <p class="shrink-0 text-sm text-muted-foreground tabular-nums">
           Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalCount }} submissions
         </p>
 
@@ -167,6 +140,9 @@
 </template>
 
 <script lang="ts" setup>
+import type { ExportFormat } from '@/components/app-specific/ExportMenu.vue'
+import ExportMenu from '@/components/app-specific/ExportMenu.vue'
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import type { SubmissionRecord } from '~/lib/models/SurveyData'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -190,8 +166,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ArrowLeft, Download } from 'lucide-vue-next'
+import { ArrowLeft } from 'lucide-vue-next'
 import { useFormSubmissions } from '~/composables/forms/useFormSubmissions'
+import { useSubmissionColumns } from '~/composables/forms/useSubmissionColumns'
 import { useSubmissionDisplay } from '~/composables/forms/useSubmissionDisplay'
 
 definePageMeta({ layout: 'admin-layout' })
@@ -222,10 +199,19 @@ const {
 
 const { formatDateTime } = useFormatDate()
 const { formatValidationStatus, validationStatusVariant } = useValidationStatus()
-const { formatSubmissionId, formatSubmissionUuid, formatSubmissionUuidFull } =
-  useSubmissionDisplay()
+const { formatSubmissionId, formatSubmissionUuidFull } = useSubmissionDisplay()
+const { columns, formatAnswer } = useSubmissionColumns(form, submissions)
 
 function submissionKey(submission: SubmissionRecord) {
   return submission._id ?? submission._uuid ?? JSON.stringify(submission)
+}
+
+function onExport(format: ExportFormat) {
+  const handlers = {
+    json: downloadSubmissionJson,
+    xml: downloadSubmissionXml,
+    xlsx: downloadSubmissionXlsx,
+  }
+  handlers[format]()
 }
 </script>

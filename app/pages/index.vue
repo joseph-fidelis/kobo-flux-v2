@@ -12,17 +12,9 @@
       </Button>
     </div>
 
-    <div
-      v-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-if="error" :message="error" retryable @retry="refresh" />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-tour="kpis">
       <Card v-for="stat in kpiCards" :key="stat.label">
         <CardHeader class="flex flex-row items-center justify-between pb-2">
           <CardTitle class="text-sm font-medium text-muted-foreground">
@@ -39,7 +31,7 @@
       </Card>
     </div>
 
-    <Card>
+    <Card data-tour="recent-forms">
       <CardHeader class="flex flex-row items-center justify-between gap-4">
         <div>
           <CardTitle>Recent forms</CardTitle>
@@ -49,7 +41,7 @@
           <NuxtLink to="/forms">See all</NuxtLink>
         </Button>
       </CardHeader>
-      <CardContent class="p-0">
+      <CardContent class="overflow-hidden p-0">
         <Table>
           <TableHeader>
             <TableRow>
@@ -77,14 +69,17 @@
               No forms found on this account.
             </TableEmpty>
 
-            <TableRow
-              v-for="form in recentForms"
-              v-else
-              :key="form.uid"
-              class="cursor-pointer"
-              @click="viewForm(form.uid)"
-            >
-              <TableCell class="font-medium">{{ form.name }}</TableCell>
+            <TableRow v-for="form in recentForms" v-else :key="form.uid" class="relative">
+              <TableCell class="max-w-xs font-medium">
+                <!-- The link's ::after stretches over the row so the whole row is clickable, keyboard included. -->
+                <NuxtLink
+                  :to="`/forms/${form.uid}`"
+                  class="block truncate underline-offset-2 outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+                  :title="form.name"
+                >
+                  {{ form.name }}
+                </NuxtLink>
+              </TableCell>
               <TableCell>
                 <Badge :variant="deploymentStatusVariant(form.deployment_status)">
                   {{ formatDeploymentStatus(form.deployment_status) }}
@@ -96,13 +91,8 @@
               <TableCell class="text-muted-foreground">
                 {{ formatDateTime(form.date_modified) }}
               </TableCell>
-              <TableCell @click.stop>
-                <Button variant="ghost" size="icon" class="h-8 w-8" as-child>
-                  <NuxtLink :to="`/forms/${form.uid}`">
-                    <ChevronRight class="h-4 w-4" />
-                    <span class="sr-only">View form</span>
-                  </NuxtLink>
-                </Button>
+              <TableCell class="text-muted-foreground" aria-hidden="true">
+                <ChevronRight class="ml-auto size-4" />
               </TableCell>
             </TableRow>
           </TableBody>
@@ -113,6 +103,7 @@
 </template>
 
 <script lang="ts" setup>
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -143,7 +134,7 @@ import { useDashboard } from '~/composables/useDashboard'
 
 definePageMeta({ layout: 'admin-layout' })
 
-const { kpis, recentForms, pending, error, refresh, viewForm } = useDashboard()
+const { kpis, recentForms, pending, error, refresh } = useDashboard()
 const { formatDateTime } = useFormatDate()
 const { formatDeploymentStatus, deploymentStatusVariant } = useAssetStatus()
 

@@ -14,15 +14,7 @@
       </div>
     </div>
 
-    <div
-      v-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-if="error" :message="error" retryable @retry="refresh" />
 
     <Card v-if="!pending && !hasOrganization && !error">
       <CardHeader>
@@ -141,6 +133,7 @@
 </template>
 
 <script lang="ts" setup>
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import type { BadgeVariants } from '@/components/ui/badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

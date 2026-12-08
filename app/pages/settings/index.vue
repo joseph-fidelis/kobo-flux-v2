@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Settings } from 'lucide-vue-next'
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
+import { Loader2, Settings } from 'lucide-vue-next'
+import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +17,10 @@ import { Label } from '@/components/ui/label'
 definePageMeta({ layout: 'admin-layout' })
 
 const DEFAULT_BASE_URL = 'https://kf.kobotoolbox.org'
+const baseUrlPresets = [
+  { label: 'Global · kf.kobotoolbox.org', url: DEFAULT_BASE_URL },
+  { label: 'EU · eu.kobotoolbox.org', url: 'https://eu.kobotoolbox.org' },
+]
 
 const {
   status,
@@ -42,8 +48,7 @@ async function onSave() {
   const ok = await saveSettings(token.value, baseUrl.value)
   if (ok) {
     token.value = ''
-    successMessage.value = 'Credentials saved and verified with Kobo.'
-    toast.success('Kobo connection configured')
+    toast.success('Connected to Kobo', { description: 'Credentials saved and verified.' })
     await navigateTo('/')
   }
 }
@@ -79,12 +84,7 @@ async function onClear() {
       Saving here will override them for this browser session.
     </div>
 
-    <div
-      v-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-    </div>
+    <ErrorBanner v-if="error" :message="error" />
 
     <div
       v-if="successMessage"
@@ -110,66 +110,82 @@ async function onClear() {
           (or EU equivalent).
         </CardDescription>
       </CardHeader>
-      <CardContent class="flex flex-col gap-5">
-        <div v-if="pending" class="text-sm text-muted-foreground">
-          Loading current configuration…
-        </div>
-
-        <template v-else>
-          <div
-            v-if="status?.configured"
-            class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm"
-          >
-            <p>
-              Active source:
-              <span class="font-medium">{{ status.source === 'cookie' ? 'Browser session' : 'Server env' }}</span>
-            </p>
-            <p v-if="status.tokenMasked" class="text-muted-foreground">
-              Token: {{ status.tokenMasked }}
-            </p>
-            <p v-if="status.baseUrl" class="text-muted-foreground truncate">
-              Base URL: {{ status.baseUrl }}
-            </p>
+      <CardContent>
+        <form class="flex flex-col gap-5" @submit.prevent="onSave">
+          <div v-if="pending" class="flex flex-col gap-4">
+            <Skeleton class="h-14 w-full" />
+            <Skeleton class="h-9 w-full" />
+            <Skeleton class="h-9 w-full" />
           </div>
 
-          <div class="space-y-2">
-            <Label for="kobo-token">Kobo API token</Label>
-            <Input
-              id="kobo-token"
-              v-model="token"
-              type="password"
-              autocomplete="off"
-              placeholder="Paste your API token"
-            />
-          </div>
-
-          <div class="space-y-2">
-            <Label for="kobo-base-url">Kobo base URL</Label>
-            <Input
-              id="kobo-base-url"
-              v-model="baseUrl"
-              type="url"
-              placeholder="https://kf.kobotoolbox.org"
-            />
-            <p class="text-xs text-muted-foreground">
-              Global: https://kf.kobotoolbox.org · EU: https://eu.kobotoolbox.org
-            </p>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <Button :disabled="saving || !token.trim() || !baseUrl.trim()" @click="onSave">
-              {{ saving ? 'Saving…' : 'Save & test connection' }}
-            </Button>
-            <Button
-              v-if="status?.hasCookieCredentials"
-              variant="outline"
-              :disabled="saving"
-              @click="onClear"
+          <template v-else>
+            <div
+              v-if="status?.configured"
+              class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm"
             >
-              Clear saved credentials
-            </Button>
-          </div>
-        </template>
+              <p>
+                Active source:
+                <span class="font-medium">{{ status.source === 'cookie' ? 'Browser session' : 'Server env' }}</span>
+              </p>
+              <p v-if="status.tokenMasked" class="text-muted-foreground">
+                Token: {{ status.tokenMasked }}
+              </p>
+              <p v-if="status.baseUrl" class="text-muted-foreground truncate">
+                Base URL: {{ status.baseUrl }}
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <Label for="kobo-token">Kobo API token</Label>
+              <Input
+                id="kobo-token"
+                v-model="token"
+                type="password"
+                autocomplete="off"
+                placeholder="Paste your API token"
+              />
+            </div>
+
+            <div class="space-y-2">
+              <Label for="kobo-base-url">Kobo base URL</Label>
+              <Input
+                id="kobo-base-url"
+                v-model="baseUrl"
+                type="url"
+                placeholder="https://kf.kobotoolbox.org"
+              />
+              <p class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                Use preset:
+                <button
+                  v-for="preset in baseUrlPresets"
+                  :key="preset.url"
+                  type="button"
+                  class="rounded-full border border-border px-2 py-0.5 transition-colors hover:bg-accent hover:text-foreground aria-pressed:border-foreground/30 aria-pressed:text-foreground"
+                  :aria-pressed="baseUrl === preset.url"
+                  @click="baseUrl = preset.url"
+                >
+                  {{ preset.label }}
+                </button>
+              </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit" :disabled="saving || !token.trim() || !baseUrl.trim()">
+                <Loader2 v-if="saving" class="animate-spin" />
+                {{ saving ? 'Testing connection…' : 'Save & test connection' }}
+              </Button>
+              <Button
+                v-if="status?.hasCookieCredentials"
+                variant="outline"
+                :disabled="saving"
+                type="button"
+                @click="onClear"
+              >
+                Clear saved credentials
+              </Button>
+            </div>
+          </template>
+        </form>
       </CardContent>
     </Card>
   </div>

@@ -4,16 +4,22 @@
       <Button variant="ghost" size="sm" as-child>
         <NuxtLink
           :to="form ? `/forms/${form.uid}` : '/forms'"
-          class="flex items-center gap-1.5 text-muted-foreground"
+          class="-ml-2 text-muted-foreground"
         >
-          <ArrowLeft class="h-4 w-4" />
+          <ArrowLeft />
           {{ form ? 'Back to form' : 'Back to forms' }}
         </NuxtLink>
       </Button>
 
       <div v-if="form && !pending && expectedHeaders.length > 0" class="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="outline" size="sm" :disabled="headersPending || uploading" @click="downloadTemplate">
-          <Download class="mr-2 h-4 w-4" />
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="headersPending || uploading"
+          data-tour="upload-template"
+          @click="downloadTemplate"
+        >
+          <Download />
           Template
         </Button>
         <Button
@@ -22,11 +28,11 @@
           size="sm"
           @click="downloadUploadLog"
         >
-          <Download class="mr-2 h-4 w-4" />
+          <Download />
           Download log
         </Button>
-        <Button size="sm" :disabled="!canUpload || uploading" @click="upload">
-          <Upload class="mr-2 h-4 w-4" />
+        <Button size="sm" :disabled="!canUpload || uploading" data-tour="upload-button" @click="upload">
+          <Upload />
           {{ uploading ? 'Uploading…' : 'Upload' }}
         </Button>
       </div>
@@ -52,27 +58,19 @@
       </div>
     </div>
 
-    <div
-      v-else-if="error"
-      class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      {{ error }}
-      <Button variant="outline" size="sm" class="ml-3" @click="refresh">
-        Retry
-      </Button>
-    </div>
+    <ErrorBanner v-else-if="error" :message="error" retryable @retry="refresh" />
 
     <template v-else>
       <div
         v-if="pending || headersPending"
         class="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        <Skeleton class="h-4 w-4 rounded-full" />
+        <Loader2 class="size-4 animate-spin" />
         Loading form and export headers from Kobo…
       </div>
 
       <template v-else>
-        <Card>
+        <Card data-tour="upload-dropzone">
           <CardHeader>
             <CardTitle class="text-base">Select spreadsheet</CardTitle>
             <CardDescription>
@@ -80,25 +78,35 @@
             </CardDescription>
           </CardHeader>
           <CardContent class="flex flex-col gap-4">
-            <Input
-              type="file"
-              accept=".xlsx,.xls"
-              :disabled="parsing || uploading"
-              @change="onInputChange"
-            />
-            <p v-if="parsing" class="text-sm text-muted-foreground">Reading spreadsheet…</p>
-            <p v-if="selectedFile && !parsing" class="text-sm text-muted-foreground">
-              {{ selectedFile.name }} · {{ totalRowCount }} data row(s)
-            </p>
+            <label
+              class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-background/60 px-6 py-8 text-center transition-colors hover:border-foreground/30 hover:bg-background has-[:disabled]:pointer-events-none has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+              :class="isDragging && 'border-foreground/40 bg-background'"
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="onDrop"
+            >
+              <FileSpreadsheet class="size-6 text-muted-foreground" />
+              <span v-if="parsing" class="text-sm font-medium">Reading spreadsheet…</span>
+              <span v-else-if="selectedFile" class="text-sm font-medium">
+                {{ selectedFile.name }}
+                <span class="font-normal text-muted-foreground">· {{ totalRowCount }} data {{ totalRowCount === 1 ? 'row' : 'rows' }}</span>
+              </span>
+              <span v-else class="text-sm font-medium">Drop an .xlsx file here, or click to browse</span>
+              <span class="text-xs text-muted-foreground">
+                {{ selectedFile ? 'Click or drop to replace' : 'Excel workbooks only (.xlsx, .xls)' }}
+              </span>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                class="sr-only"
+                :disabled="parsing || uploading"
+                @change="onInputChange"
+              >
+            </label>
           </CardContent>
         </Card>
 
-        <div
-          v-if="parseError"
-          class="rounded-lg border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {{ parseError }}
-        </div>
+        <ErrorBanner v-if="parseError" :message="parseError" />
 
         <Alert v-if="validation && !validation.valid" variant="destructive">
           <AlertTitle>Header mismatch</AlertTitle>
@@ -174,7 +182,7 @@
         <Alert v-else-if="validation?.valid">
           <AlertTitle>Headers valid</AlertTitle>
           <AlertDescription>
-            All question columns match. You can upload {{ totalRowCount }} row(s).
+            All question columns match. You can upload {{ totalRowCount }} {{ totalRowCount === 1 ? 'row' : 'rows' }}.
           </AlertDescription>
         </Alert>
 
@@ -185,8 +193,12 @@
           </div>
           <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
             <div
-              class="h-full bg-primary transition-all duration-300"
-              :style="{ width: `${uploadProgressPercent}%` }"
+              class="h-full origin-left bg-primary transition-transform duration-300 ease-(--ease-out-strong)"
+              :style="{ transform: `scaleX(${uploadProgressPercent / 100})` }"
+              role="progressbar"
+              :aria-valuenow="uploadProgressPercent"
+              aria-valuemin="0"
+              aria-valuemax="100"
             />
           </div>
           <p v-if="uploadProgress.done > 0" class="text-xs text-muted-foreground">
@@ -268,11 +280,21 @@
         </div>
       </template>
     </template>
+
+    <UploadSuccessDialog
+      v-model:open="showSuccess"
+      :count="celebratedCount"
+      :form-name="form?.name"
+      :form-uid="form?.uid"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
+import ErrorBanner from '@/components/app-specific/ErrorBanner.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import UploadSuccessDialog from '@/components/app-specific/UploadSuccessDialog.vue'
+import { launchConfetti } from '~/lib/helpers/confetti'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -282,8 +304,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -292,7 +312,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ArrowLeft, Download, Upload } from 'lucide-vue-next'
+import { ArrowLeft, Download, FileSpreadsheet, Loader2, Upload } from 'lucide-vue-next'
 import { useSubmissionUpload } from '~/composables/forms/useSubmissionUpload'
 
 definePageMeta({ layout: 'admin-layout' })
@@ -331,6 +351,27 @@ const uploadProgressPercent = computed(() => {
   if (uploadProgress.value.total === 0) return 0
   return Math.round((uploadProgress.value.done / uploadProgress.value.total) * 100)
 })
+
+const isDragging = ref(false)
+
+// Celebrate only a clean run: every row accepted. Partial failures keep the focus on the errors.
+const showSuccess = ref(false)
+const celebratedCount = ref(0)
+watch(uploading, (isUploading, wasUploading) => {
+  if (!wasUploading || isUploading) return
+  const { succeeded, failed } = uploadProgress.value
+  if (succeeded === 0 || failed > 0) return
+  celebratedCount.value = succeeded
+  showSuccess.value = true
+  launchConfetti()
+})
+
+function onDrop(event: DragEvent) {
+  isDragging.value = false
+  if (parsing.value || uploading.value) return
+  const file = event.dataTransfer?.files?.[0] ?? null
+  if (file) onFileSelected(file)
+}
 
 function onInputChange(event: Event) {
   const input = event.target as HTMLInputElement
